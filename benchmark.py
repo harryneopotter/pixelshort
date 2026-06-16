@@ -121,6 +121,12 @@ def main():
             response   = client.tag_batch(b64_images, prompt)
             raw_text   = client.extract_text(response)
             elapsed_ms = int((time.perf_counter() - t0) * 1000)
+            # Track actual response characteristics
+            response_len = len(raw_text) if raw_text else 0
+            is_complete = raw_text.rstrip().endswith('}') if raw_text else False
+            if params.get("verbose"):
+                status = "✓" if is_complete else "⚠️ incomplete"
+                print(f"    Response: {response_len} bytes {status}")
         except Exception as e:
             elapsed_ms = int((time.perf_counter() - t0) * 1000)
             raw_text   = ""

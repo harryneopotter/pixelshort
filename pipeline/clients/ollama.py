@@ -21,10 +21,10 @@ class OllamaClient:
             "stream": False,
             "options": {
                 "temperature": 0.1,
-                "num_predict": 300 * len(b64_images),
             },
         }
-        r = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=300)
+        # No token limit — let model generate naturally. 600s timeout allows real inference.
+        r = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=600)
         r.raise_for_status()
         return r.json()
 

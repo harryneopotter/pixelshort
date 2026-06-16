@@ -21,9 +21,8 @@ class VLLMClient:
         return self.client.chat.completions.create(
             model=self.model,
             messages=[{"role": "user", "content": content}],
-            max_tokens=300 * len(b64_images),
             temperature=0.1,
-        )
+        )  # No token limit — let model generate naturally
 
     def extract_text(self, response) -> str:
         return response.choices[0].message.content
