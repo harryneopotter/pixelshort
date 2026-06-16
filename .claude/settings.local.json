@@ -9,7 +9,8 @@
       "Bash(grep -iE \"\\\\.\\(jpg|jpeg|png|webp|tiff|tif|bmp\\)$\")",
       "Bash(git commit -m 'feat: add verbose mode and subdirectory summary to scanner *)",
       "Bash(git commit -m 'docs: add comprehensive README *)",
-      "Bash(git commit -m 'fix: remove artificial token/timeout limits - measure real-world behavior instead *)"
+      "Bash(git commit -m 'fix: remove artificial token/timeout limits - measure real-world behavior instead *)",
+      "Bash(git commit -m 'feat: add timing breakdown and immediate result display *)"
     ]
   }
 }
