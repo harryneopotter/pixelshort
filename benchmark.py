@@ -29,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--notes",       default="")
     p.add_argument("--config",      default=None,               help="YAML config file")
     p.add_argument("--profile",     default=None,               help="Profile name in YAML config")
+    p.add_argument("--verbose",     action="store_true",        help="Print subdirectory scan summary")
     return p
 
 
@@ -79,7 +80,7 @@ def main():
     print("Runtime OK.")
 
     print(f"Scanning {params['images']}...")
-    images = scan(params["images"], params["max_images"])
+    images = scan(params["images"], params["max_images"], verbose=params.get("verbose", False))
     if not images:
         print("ERROR: No images found.")
         sys.exit(1)
