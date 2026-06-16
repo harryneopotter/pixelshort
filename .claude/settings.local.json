@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 *)",
+      "Bash(curl -s http://localhost:11434/api/tags)",
+      "Bash(git config *)",
+      "Bash(git add *)",
+      "Bash(git commit -m 'chore: PixelSort benchmark pipeline implementation *)"
+    ]
+  }
+}

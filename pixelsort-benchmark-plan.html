@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelSort Benchmark Pipeline — Technical Spec v2.0</title>
+<style>
+  :root {
+    --bg:         #0a0c10;
+    --surface:    #111318;
+    --surface2:   #181b22;
+    --border:     #1e2330;
+    --border2:    #2a2f3f;
+    --text:       #e8eaf0;
+    --text-muted: #8b90a0;
+    --text-dim:   #4a5068;
+    --accent:     #7c6af7;       /* violet */
+    --accent2:    #38bdf8;       /* sky */
+    --green:      #4ade80;
+    --yellow:     #fbbf24;
+    --red:        #f87171;
+    --orange:     #fb923c;
+    --mono:       'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    --font:       'Inter', 'Segoe UI', system-ui, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,12,16,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 0;
+    padding: 0 32px; height: 52px;
+    overflow-x: auto;
+  }
+  .nav-logo {
+    font-size: 13px; font-weight: 800; letter-spacing: 0.5px;
+    color: var(--text); margin-right: 32px; white-space: nowrap;
+    font-family: var(--mono);
+  }
+  .nav-logo span { color: var(--accent); }
+  nav a {
+    color: var(--text-muted); text-decoration: none;
+    font-size: 12px; font-weight: 500; padding: 0 14px; height: 52px;
+    display: flex; align-items: center; white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  nav a:hover { color: var(--text); border-bottom-color: var(--accent); }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 64px 40px 48px;
+    border-bottom: 1px solid var(--border);
+    max-width: 960px; margin: 0 auto;
+  }
+  .hero-eyebrow {
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 2.5px; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-size: 48px; font-weight: 900; line-height: 1.1;
+    letter-spacing: -1.5px; margin-bottom: 16px;
+  }
+  .hero h1 em { font-style: normal; color: var(--accent2); }
+  .hero p {
+    font-size: 17px; color: var(--text-muted); max-width: 640px;
+    line-height: 1.7;
+  }
+  .hero-meta {
+    display: flex; gap: 24px; margin-top: 28px; flex-wrap: wrap;
+  }
+  .hero-badge {
+    font-family: var(--mono); font-size: 11px;
+    background: var(--surface); border: 1px solid var(--border2);
+    padding: 5px 12px; border-radius: 4px; color: var(--text-muted);
+  }
+  .hero-badge span { color: var(--accent2); }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 960px; margin: 0 auto; padding: 0 40px; }
+  section { padding: 56px 0; border-bottom: 1px solid var(--border); }
+  section:last-child { border-bottom: none; }
+
+  .section-eyebrow {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    letter-spacing: 2.5px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 10px;
+  }
+  h2 {
+    font-size: 28px; font-weight: 800; letter-spacing: -0.5px;
+    margin-bottom: 28px; line-height: 1.2;
+  }
+  h3 {
+    font-size: 17px; font-weight: 700; margin: 32px 0 14px;
+    color: var(--text);
+  }
+  h3:first-child { margin-top: 0; }
+  p { color: var(--text-muted); margin-bottom: 14px; }
+  p:last-child { margin-bottom: 0; }
+  strong { color: var(--text); font-weight: 600; }
+
+  /* ── CODE ── */
+  pre {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    margin: 16px 0;
+    color: var(--text-muted);
+  }
+  code {
+    font-family: var(--mono); font-size: 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 1px 6px; border-radius: 3px; color: var(--accent2);
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+  .kw  { color: var(--accent); }
+  .fn  { color: var(--accent2); }
+  .st  { color: var(--green); }
+  .cm  { color: var(--text-dim); font-style: italic; }
+  .nu  { color: var(--orange); }
+  .tp  { color: var(--yellow); }
+
+  /* ── FILE TREE ── */
+  .tree {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.9;
+  }
+  .tree-dir  { color: var(--accent2); font-weight: 600; }
+  .tree-file { color: var(--text-muted); }
+  .tree-note { color: var(--text-dim); font-style: italic; }
+
+  /* ── CARDS ── */
+  .card-grid { display: grid; gap: 16px; }
+  .card-grid-2 { grid-template-columns: 1fr 1fr; }
+  .card-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+  .card-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--text-dim);
+    margin-bottom: 8px; font-family: var(--mono);
+  }
+  .card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .card p { font-size: 13px; color: var(--text-muted); }
+
+  /* ── PARAM TABLE ── */
+  .param-table {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 16px 0;
+  }
+  .param-row {
+    display: grid;
+    grid-template-columns: 180px 120px 140px 1fr;
+    padding: 11px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px; align-items: start;
+    gap: 8px;
+  }
+  .param-row:last-child { border-bottom: none; }
+  .param-row.header {
+    background: var(--surface2);
+    font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--text-dim);
+    font-family: var(--mono);
+  }
+  .p-name { font-family: var(--mono); color: var(--accent2); }
+  .p-type { font-family: var(--mono); color: var(--yellow); }
+  .p-default { font-family: var(--mono); color: var(--orange); }
+  .p-desc { color: var(--text-muted); }
+
+  /* ── CALLOUT ── */
+  .callout {
+    border-left: 3px solid;
+    padding: 14px 18px;
+    border-radius: 0 8px 8px 0;
+    margin: 20px 0;
+    font-size: 13.5px;
+  }
+  .callout-warn { border-color: var(--yellow); background: rgba(251,191,36,.06); }
+  .callout-info { border-color: var(--accent2); background: rgba(56,189,248,.06); }
+  .callout-bad  { border-color: var(--red);    background: rgba(248,113,113,.06); }
+  .callout-good { border-color: var(--green);  background: rgba(74,222,128,.06); }
+  .callout strong { display: block; margin-bottom: 4px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .callout-warn strong { color: var(--yellow); }
+  .callout-info strong { color: var(--accent2); }
+  .callout-bad  strong { color: var(--red); }
+  .callout-good strong { color: var(--green); }
+
+  /* ── FLOW ── */
+  .flow {
+    display: flex; flex-direction: column; gap: 0;
+    position: relative; padding-left: 32px;
+  }
+  .flow::before {
+    content: '';
+    position: absolute; left: 9px; top: 16px;
+    width: 2px; bottom: 16px;
+    background: var(--border2);
+  }
+  .flow-step {
+    position: relative; padding: 16px 0 16px 24px;
+  }
+  .flow-step::before {
+    content: '';
+    position: absolute; left: -23px; top: 22px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--bg);
+    z-index: 1;
+  }
+  .flow-step-title {
+    font-size: 14px; font-weight: 700; color: var(--text);
+    margin-bottom: 4px;
+  }
+  .flow-step p { font-size: 13px; margin: 0; }
+
+  /* ── CONFIDENCE ── */
+  .conf {
+    display: inline-block;
+    font-size: 10px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; padding: 2px 8px; border-radius: 3px;
+    vertical-align: middle; margin-left: 8px; font-family: var(--mono);
+  }
+  .conf-high   { background: rgba(74,222,128,.15); color: var(--green); }
+  .conf-mod    { background: rgba(251,191,36,.15);  color: var(--yellow); }
+  .conf-low    { background: rgba(248,113,113,.15); color: var(--red); }
+
+  /* ── SQL QUERIES ── */
+  .query-block { margin-bottom: 28px; }
+  .query-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--text-dim);
+    font-family: var(--mono); margin-bottom: 6px;
+  }
+
+  /* ── MODEL MATRIX ── */
+  .matrix {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden;
+  }
+  .matrix-row {
+    display: grid;
+    grid-template-columns: 220px 100px 100px 1fr;
+    padding: 11px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px; gap: 8px; align-items: center;
+  }
+  .matrix-row:last-child { border-bottom: none; }
+  .matrix-row.header {
+    background: var(--surface2); font-size: 11px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    color: var(--text-dim); font-family: var(--mono);
+  }
+  .m-model { font-family: var(--mono); color: var(--text); font-size: 12px; }
+  .m-size  { color: var(--text-muted); }
+  .m-runtime { font-size: 11px; }
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 700;
+    padding: 2px 7px; border-radius: 3px; margin: 1px;
+    font-family: var(--mono); letter-spacing: 0.5px;
+  }
+  .b-ollama  { background: rgba(124,106,247,.18); color: var(--accent); }
+  .b-vllm    { background: rgba(56,189,248,.18);  color: var(--accent2); }
+  .b-llama   { background: rgba(251,191,36,.18);  color: var(--yellow); }
+
+  footer {
+    padding: 40px; text-align: center;
+    color: var(--text-dim); font-size: 12px;
+    font-family: var(--mono);
+  }
+
+  @media (max-width: 768px) {
+    .card-grid-2, .card-grid-3 { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 32px; }
+    .container { padding: 0 20px; }
+    .hero { padding: 40px 20px 32px; }
+    .param-row { grid-template-columns: 1fr 1fr; }
+    .matrix-row { grid-template-columns: 1fr 1fr; }
+    nav { padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">PixelSort <span>bench v2.0</span></div>
+  <a href="#overview">Overview</a>
+  <a href="#structure">Structure</a>
+  <a href="#inputs">CLI Inputs</a>
+  <a href="#pipeline">Pipeline</a>
+  <a href="#clients">Runtimes</a>
+  <a href="#prompt">Prompt</a>
+  <a href="#db">Database</a>
+  <a href="#models">Models</a>
+  <a href="#queries">Queries</a>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">Technical Spec · Revised v2.0</div>
+  <h1>PixelSort <em>Benchmark</em><br>Pipeline</h1>
+  <p>A lean, CLI-driven harness for testing VLM image tagging across runtimes (Ollama, vLLM, llama.cpp) and model variants. No product features. No UI. Every variable is a parameter. Every run is recorded.</p>
+  <div class="hero-meta">
+    <div class="hero-badge">Hardware <span>RTX 4060 Ti 16GB</span></div>
+    <div class="hero-badge">Models <span>Gemma 4 12B / E4B variants</span></div>
+    <div class="hero-badge">Formats <span>JPG · PNG · WEBP · BMP · TIFF</span></div>
+    <div class="hero-badge">Phase <span>Feasibility / Benchmark</span></div>
+  </div>
+</div>
+
+<!-- OVERVIEW -->
+<section id="overview">
+  <div class="container">
+    <div class="section-eyebrow">01 — What This Is</div>
+    <h2>Scope & Non-Scope</h2>
+
+    <p>This is not a product build. It is a benchmarking harness that answers four questions before any product decisions are made:</p>
+
+    <div class="card-grid card-grid-2" style="margin: 24px 0;">
+      <div class="card">
+        <div class="card-label">Question 1</div>
+        <div class="card-title">Tag quality at Q4</div>
+        <p>Does Gemma 4 12B Q4 produce coherent, consistent, useful tags? This is the only question that actually determines whether the product is viable.</p>
+      </div>
+      <div class="card">
+        <div class="card-label">Question 2</div>
+        <div class="card-title">JSON reliability</div>
+        <p>Does the model reliably produce parseable structured output for batch inputs, or does it hallucinate structure, truncate, or go off-format?</p>
+      </div>
+      <div class="card">
+        <div class="card-label">Question 3</div>
+        <div class="card-title">Real throughput</div>
+        <p>What is the actual images/sec on the 4060 Ti 16GB at batch sizes 1, 4, 8? Measure it. The PRD's numbers were fabricated.</p>
+      </div>
+      <div class="card">
+        <div class="card-label">Question 4</div>
+        <div class="card-title">Multi-image coherence</div>
+        <p>When 8 images are sent in one prompt, does the model correctly index all 8 responses, or does it skip, conflate, or misalign outputs?</p>
+      </div>
+    </div>
+
+    <div class="callout callout-bad">
+      <strong>Not in scope</strong>
+      Thumbnails, folder organization, tag browsing UI, FTS5, HEIC/RAW support, crash recovery checkpointing, face detection, CLIP embeddings, speculative decoding gains, producer-consumer prefetch. Build none of these until the four questions above have answers.
+    </div>
+  </div>
+</section>
+
+<!-- STRUCTURE -->
+<section id="structure">
+  <div class="container">
+    <div class="section-eyebrow">02 — Project Structure</div>
+    <h2>File Layout</h2>
+
+    <div class="tree">
+<span class="tree-dir">pixelsort-bench/</span>
+├── <span class="tree-file">benchmark.py</span>          <span class="tree-note"># single entrypoint — CLI arg parsing + orchestration</span>
+├── <span class="tree-file">config.yaml</span>            <span class="tree-note"># optional: save/load named run configs</span>
+├── <span class="tree-file">requirements.txt</span>
+├── <span class="tree-file">results.db</span>             <span class="tree-note"># auto-created on first run</span>
+├── <span class="tree-file">report.py</span>              <span class="tree-note"># query results.db, print comparison tables</span>
+│
+├── <span class="tree-dir">pipeline/</span>
+│   ├── <span class="tree-file">__init__.py</span>
+│   ├── <span class="tree-file">scanner.py</span>         <span class="tree-note"># walk dir, filter extensions, compute SHA-256</span>
+│   ├── <span class="tree-file">encoder.py</span>         <span class="tree-note"># resize + JPEG re-encode + base64</span>
+│   ├── <span class="tree-file">prompt.py</span>          <span class="tree-note"># versioned prompt templates</span>
+│   ├── <span class="tree-file">parser.py</span>          <span class="tree-note"># extract + validate JSON from raw response</span>
+│   ├── <span class="tree-file">db.py</span>              <span class="tree-note"># SQLite init, write_run, write_result</span>
+│   │
+│   └── <span class="tree-dir">clients/</span>
+│       ├── <span class="tree-file">__init__.py</span>    <span class="tree-note"># get_client() factory</span>
+│       ├── <span class="tree-file">ollama.py</span>      <span class="tree-note"># Ollama /api/chat client</span>
+│       ├── <span class="tree-file">vllm.py</span>        <span class="tree-note"># vLLM OpenAI-compat client</span>
+│       └── <span class="tree-file">llamacpp.py</span>    <span class="tree-note"># llama.cpp server OpenAI-compat client</span>
+│
+└── <span class="tree-dir">testset/</span>           <span class="tree-note"># your ~200-500 image benchmark set</span>
+    </div>
+
+    <p style="margin-top: 16px;">One entrypoint. No CLI framework beyond <code>argparse</code>. No async unless you add the prefetch optimization post-feasibility. All state lives in <code>results.db</code>.</p>
+  </div>
+</section>
+
+<!-- CLI INPUTS -->
+<section id="inputs">
+  <div class="container">
+    <div class="section-eyebrow">03 — User Inputs</div>
+    <h2>All Variables Are Parameters</h2>
+
+    <p>Every variable that affects output quality or throughput is a CLI argument with a sensible default. Nothing is hardcoded.</p>
+
+    <h3>CLI Signature</h3>
+    <pre><span class="kw">python</span> benchmark.py \
+  --images       /path/to/photos \
+  --runtime      ollama \
+  --model        gemma4:12b-q4_K_M \
+  --batch-size   4 \
+  --resize-px    512 \
+  --prompt-ver   v1 \
+  --max-images   500 \
+  --base-url     http://localhost:11434 \
+  --db           results.db \
+  --notes        <span class="st">"first run, baseline"</span></pre>
+
+    <h3>Parameter Reference</h3>
+    <div class="param-table">
+      <div class="param-row header">
+        <div>Parameter</div><div>Type</div><div>Default</div><div>Notes</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--images</div>
+        <div class="p-type">path</div>
+        <div class="p-default">required</div>
+        <div class="p-desc">Directory to scan. Recursive. Accepts absolute or relative paths.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--runtime</div>
+        <div class="p-type">enum</div>
+        <div class="p-default">ollama</div>
+        <div class="p-desc">One of: <code>ollama</code>, <code>vllm</code>, <code>llamacpp</code>. Selects client class.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--model</div>
+        <div class="p-type">str</div>
+        <div class="p-default">gemma4:12b</div>
+        <div class="p-desc">Model identifier as the runtime expects it. e.g. <code>gemma4:12b-q4_K_M</code> for Ollama, <code>google/gemma-4-12b-it</code> for vLLM.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--batch-size</div>
+        <div class="p-type">int</div>
+        <div class="p-default">4</div>
+        <div class="p-desc">Images per prompt. Test at 1, 4, 8. Do not exceed 8 until coherence at 8 is verified. See multi-image coherence caveat.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--resize-px</div>
+        <div class="p-type">int</div>
+        <div class="p-default">512</div>
+        <div class="p-desc">Longest side in pixels after resize. Source DSLR files are resized before encoding — original files are never modified. Test at 512, 768, 1024.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--prompt-ver</div>
+        <div class="p-type">str</div>
+        <div class="p-default">v1</div>
+        <div class="p-desc">Which prompt template to use from <code>prompt.py</code>. Recorded in DB so prompt changes don't silently confound results.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--max-images</div>
+        <div class="p-type">int</div>
+        <div class="p-default">None</div>
+        <div class="p-desc">Cap number of images processed. Useful for quick smoke tests. <code>None</code> = process all found.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--base-url</div>
+        <div class="p-type">str</div>
+        <div class="p-default">runtime default</div>
+        <div class="p-desc">Override the inference server URL. Defaults: Ollama <code>:11434</code>, vLLM/llama.cpp <code>:8000</code>. Useful when running server on Mumbai EPYC VM.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--db</div>
+        <div class="p-type">path</div>
+        <div class="p-default">results.db</div>
+        <div class="p-desc">SQLite output file. Shared across all runs — all comparisons live in one DB.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--notes</div>
+        <div class="p-type">str</div>
+        <div class="p-default">""</div>
+        <div class="p-desc">Free-text annotation stored in the <code>runs</code> table. Tag your runs. You will forget what you were testing in 3 days.</div>
+      </div>
+      <div class="param-row">
+        <div class="p-name">--config</div>
+        <div class="p-type">path</div>
+        <div class="p-default">None</div>
+        <div class="p-desc">Load params from a YAML file instead of CLI flags. CLI flags override YAML if both are provided. Lets you save named run profiles.</div>
+      </div>
+    </div>
+
+    <h3>Config YAML Format (optional)</h3>
+    <pre><span class="cm"># config.yaml — save named run profiles</span>
+<span class="tp">baseline_12b</span>:
+  runtime: <span class="st">ollama</span>
+  model: <span class="st">gemma4:12b-q4_K_M</span>
+  batch_size: <span class="nu">4</span>
+  resize_px: <span class="nu">512</span>
+  prompt_ver: <span class="st">v1</span>
+  notes: <span class="st">"baseline 12B Q4, batch=4, 512px"</span>
+
+<span class="tp">e4b_speed</span>:
+  runtime: <span class="st">ollama</span>
+  model: <span class="st">gemma4:4b</span>
+  batch_size: <span class="nu">8</span>
+  resize_px: <span class="nu">512</span>
+  prompt_ver: <span class="st">v1</span>
+  notes: <span class="st">"E4B speed run, batch=8"</span></pre>
+
+    <pre><span class="cm"># Run a named profile</span>
+<span class="kw">python</span> benchmark.py --config config.yaml --profile baseline_12b --images /mnt/photos</pre>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section id="pipeline">
+  <div class="container">
+    <div class="section-eyebrow">04 — Execution Flow</div>
+    <h2>Pipeline Step by Step</h2>
+
+    <div class="flow">
+      <div class="flow-step">
+        <div class="flow-step-title">1. Argument Resolution</div>
+        <p>Parse CLI args. If <code>--config</code> provided, load YAML and merge (CLI overrides YAML). Validate: directory exists, runtime is valid enum, batch_size ≥ 1, resize_px in [256, 512, 768, 1024]. Fail fast with clear error messages before touching the DB or the inference server.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-step-title">2. Image Scan</div>
+        <p><code>scanner.py</code> walks the directory recursively, collects all files with extensions <code>.jpg .jpeg .png .webp .bmp .tiff .tif</code> (case-insensitive). Computes SHA-256 for each. If <code>--max-images</code> set, shuffle then truncate so you get a representative sample, not just alphabetical first-N. Returns list of <code>(path, hash)</code> tuples.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-step-title">3. DB Init + Run Record</div>
+        <p><code>db.py</code> creates schema if not exists, inserts a new row into <code>runs</code> with all config parameters, returns <code>run_id</code>. All subsequent writes reference this ID.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-step-title">4. Runtime Ping</div>
+        <p>Before processing any images, ping the inference server (<code>GET /api/tags</code> for Ollama, <code>GET /v1/models</code> for vLLM/llama.cpp). If unreachable, exit immediately with a clear error. Do not silently fail after queuing 500 images.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-step-title">5. Batch Loop</div>
+        <p>Slice image list into batches of <code>batch_size</code>. For each batch: encode all images via <code>encoder.py</code> (resize → JPEG re-encode → base64), build prompt via <code>prompt.py</code>, send to runtime client, record wall-clock latency for the entire batch call, pass raw response to <code>parser.py</code>.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-step-title">6. Parse + Validate</div>
+        <p><code>parser.py</code> extracts JSON lines from the raw response, validates that exactly N results were returned for N input images (if not, it's a parse failure regardless of JSON validity), maps results back to their input images by index. Stores raw response unconditionally — never discard it.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-step-title">7. DB Write</div>
+        <p>Write one row per image to <code>image_results</code>. On parse failure, write the failure with <code>parse_success=0</code> and <code>parse_error</code> populated. Continue to next batch — never abort a run on a single parse failure.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-step-title">8. Progress + Summary</div>
+        <p>Print progress every 10 batches: images processed, parse success rate so far, running avg latency. On completion, print run summary: total images, parse rate, avg img/sec, run_id for later querying.</p>
+      </div>
+    </div>
+
+    <h3>encoder.py — The Image Prep</h3>
+    <pre><span class="kw">from</span> PIL <span class="kw">import</span> Image
+<span class="kw">import</span> base64, io
+
+<span class="kw">def</span> <span class="fn">encode_image</span>(path: str, max_px: int = <span class="nu">512</span>) -> str:
+    <span class="cm">"""
+    Load image, resize to max_px longest side, re-encode as JPEG q=85,
+    return base64 string (no data URI prefix — callers add that if needed).
+    Original file is never touched.
+    """</span>
+    img = Image.<span class="fn">open</span>(path).<span class="fn">convert</span>(<span class="st">"RGB"</span>)  <span class="cm"># handles RGBA, palette, greyscale</span>
+    img.<span class="fn">thumbnail</span>((max_px, max_px), Image.LANCZOS)
+    buf = io.<span class="fn">BytesIO</span>()
+    img.<span class="fn">save</span>(buf, format=<span class="st">"JPEG"</span>, quality=<span class="nu">85</span>, optimize=<span class="kw">True</span>)
+    <span class="kw">return</span> base64.<span class="fn">b64encode</span>(buf.<span class="fn">getvalue</span>()).<span class="fn">decode</span>()</pre>
+
+    <div class="callout callout-info">
+      <strong>Why thumbnail() not resize()</strong>
+      <code>thumbnail()</code> preserves aspect ratio and never upscales — a 400px wide portrait doesn't get stretched to 512×512. <code>resize()</code> would require you to compute the aspect-ratio-preserving dimensions manually. This matters for DSLR images which are always landscape or portrait, never square.
+    </div>
+  </div>
+</section>
+
+<!-- RUNTIME CLIENTS -->
+<section id="clients">
+  <div class="container">
+    <div class="section-eyebrow">05 — Runtime Clients</div>
+    <h2>Ollama · vLLM · llama.cpp</h2>
+
+    <p>All three clients expose the same interface: <code>tag_batch(b64_images: list[str], prompt: str) -> RawResponse</code>. The factory in <code>clients/__init__.py</code> selects the right one from the <code>--runtime</code> argument. The benchmark loop never knows which runtime it's talking to.</p>
+
+    <h3>clients/__init__.py — Factory</h3>
+    <pre><span class="kw">from</span> .ollama   <span class="kw">import</span> OllamaClient
+<span class="kw">from</span> .vllm     <span class="kw">import</span> VLLMClient
+<span class="kw">from</span> .llamacpp <span class="kw">import</span> LlamaCppClient
+
+_DEFAULTS = {
+    <span class="st">"ollama"</span>:   <span class="st">"http://localhost:11434"</span>,
+    <span class="st">"vllm"</span>:     <span class="st">"http://localhost:8000"</span>,
+    <span class="st">"llamacpp"</span>: <span class="st">"http://localhost:8080"</span>,
+}
+
+<span class="kw">def</span> <span class="fn">get_client</span>(runtime: str, model: str, base_url: str = <span class="kw">None</span>):
+    url = base_url <span class="kw">or</span> _DEFAULTS[runtime]
+    <span class="kw">if</span> runtime == <span class="st">"ollama"</span>:
+        <span class="kw">return</span> <span class="fn">OllamaClient</span>(url, model)
+    <span class="kw">elif</span> runtime == <span class="st">"vllm"</span>:
+        <span class="kw">return</span> <span class="fn">VLLMClient</span>(url, model)
+    <span class="kw">elif</span> runtime == <span class="st">"llamacpp"</span>:
+        <span class="kw">return</span> <span class="fn">LlamaCppClient</span>(url, model)
+    <span class="kw">raise</span> <span class="tp">ValueError</span>(<span class="fn">f</span><span class="st">"Unknown runtime: {runtime}"</span>)</pre>
+
+    <h3>Ollama Client <span class="conf conf-mod">Moderate — multi-image behaviour model-dependent</span></h3>
+    <pre><span class="kw">import</span> httpx
+
+<span class="kw">class</span> <span class="tp">OllamaClient</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, base_url: str, model: str):
+        self.base_url = base_url.rstrip(<span class="st">"/"</span>)
+        self.model    = model
+
+    <span class="kw">def</span> <span class="fn">ping</span>(self):
+        r = httpx.<span class="fn">get</span>(<span class="fn">f</span><span class="st">"{self.base_url}/api/tags"</span>, timeout=<span class="nu">5</span>)
+        r.<span class="fn">raise_for_status</span>()
+
+    <span class="kw">def</span> <span class="fn">tag_batch</span>(self, b64_images: list[str], prompt: str) -> dict:
+        payload = {
+            <span class="st">"model"</span>:    self.model,
+            <span class="st">"messages"</span>: [{
+                <span class="st">"role"</span>:    <span class="st">"user"</span>,
+                <span class="st">"content"</span>: prompt,
+                <span class="st">"images"</span>:  b64_images  <span class="cm"># raw base64, no data URI prefix</span>
+            }],
+            <span class="st">"stream"</span>:  <span class="kw">False</span>,
+            <span class="st">"options"</span>: {
+                <span class="st">"temperature"</span>: <span class="nu">0.1</span>,
+                <span class="st">"num_predict"</span>: <span class="nu">250</span> * len(b64_images)
+            }
+        }
+        r = httpx.<span class="fn">post</span>(
+            <span class="fn">f</span><span class="st">"{self.base_url}/api/chat"</span>,
+            json=payload, timeout=<span class="nu">300</span>
+        )
+        r.<span class="fn">raise_for_status</span>()
+        <span class="kw">return</span> r.<span class="fn">json</span>()
+
+    <span class="kw">def</span> <span class="fn">extract_text</span>(self, response: dict) -> str:
+        <span class="kw">return</span> response[<span class="st">"message"</span>][<span class="st">"content"</span>]</pre>
+
+    <div class="callout callout-warn">
+      <strong>Ollama Multi-Image Caveat</strong>
+      Ollama's multi-image support passes all images to the underlying model via the <code>images</code> array, but how Gemma 4 interprets this through Ollama's modelfile abstraction is not guaranteed. <strong>Start every new model variant with batch_size=1 first.</strong> Confirm single-image tagging works correctly before increasing batch size. If batch=4 produces gibberish or misindexed output, the problem is the Ollama/model combination, not your code.
+    </div>
+
+    <h3>vLLM Client <span class="conf conf-high">High</span></h3>
+    <pre><span class="kw">from</span> openai <span class="kw">import</span> OpenAI
+
+<span class="kw">class</span> <span class="tp">VLLMClient</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, base_url: str, model: str):
+        self.client = <span class="fn">OpenAI</span>(
+            base_url=<span class="fn">f</span><span class="st">"{base_url}/v1"</span>,
+            api_key=<span class="st">"unused"</span>
+        )
+        self.model = model
+
+    <span class="kw">def</span> <span class="fn">ping</span>(self):
+        self.client.models.<span class="fn">list</span>()  <span class="cm"># raises if server unreachable</span>
+
+    <span class="kw">def</span> <span class="fn">tag_batch</span>(self, b64_images: list[str], prompt: str):
+        content = []
+        <span class="kw">for</span> b64 <span class="kw">in</span> b64_images:
+            content.<span class="fn">append</span>({
+                <span class="st">"type"</span>:      <span class="st">"image_url"</span>,
+                <span class="st">"image_url"</span>: {<span class="st">"url"</span>: <span class="fn">f</span><span class="st">"data:image/jpeg;base64,{b64}"</span>}
+            })
+        content.<span class="fn">append</span>({<span class="st">"type"</span>: <span class="st">"text"</span>, <span class="st">"text"</span>: prompt})
+
+        <span class="kw">return</span> self.client.chat.completions.<span class="fn">create</span>(
+            model=self.model,
+            messages=[{<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: content}],
+            max_tokens=<span class="nu">250</span> * len(b64_images),
+            temperature=<span class="nu">0.1</span>
+        )
+
+    <span class="kw">def</span> <span class="fn">extract_text</span>(self, response) -> str:
+        <span class="kw">return</span> response.choices[<span class="nu">0</span>].message.content</pre>
+
+    <pre><span class="cm"># vLLM launch for RTX 4060 Ti 16GB + Gemma 4 12B Q4</span>
+vllm serve google/gemma-4-12b-it \
+  --quantization compressed-tensors \
+  --max-model-len <span class="nu">8192</span> \
+  --limit-mm-per-prompt image=<span class="nu">8</span> \
+  --gpu-memory-utilization <span class="nu">0.90</span> \
+  --dtype bfloat16</pre>
+
+    <h3>llama.cpp Client <span class="conf conf-mod">Moderate — multi-image via GGUF model-dependent</span></h3>
+    <pre><span class="cm"># Identical interface to vLLM — same OpenAI-compat endpoint</span>
+<span class="kw">class</span> <span class="tp">LlamaCppClient</span>(<span class="tp">VLLMClient</span>):
+    <span class="cm">"""
+    llama.cpp server exposes the same OpenAI-compat API.
+    Inherit VLLMClient — only the default port differs (8080 vs 8000).
+    Multi-image reliability depends on the specific GGUF variant and
+    llama.cpp build. Unsloth UD-Q4_K_XL GGUFs are the recommended
+    starting point for Gemma 4 multimodal via llama.cpp.
+    """</span>
+    <span class="kw">pass</span></pre>
+
+    <pre><span class="cm"># llama.cpp server launch</span>
+./llama-server \
+  -m gemma-4-12b-it-UD-Q4_K_XL.gguf \
+  --host <span class="nu">0.0.0.0</span> \
+  --port <span class="nu">8080</span> \
+  -ngl <span class="nu">99</span> \
+  --ctx-size <span class="nu">8192</span> \
+  --n-predict <span class="nu">2048</span></pre>
+  </div>
+</section>
+
+<!-- PROMPT -->
+<section id="prompt">
+  <div class="container">
+    <div class="section-eyebrow">06 — Prompt Design</div>
+    <h2>Versioned Prompts</h2>
+
+    <p>Prompt quality is the single largest determinant of tag quality — more than model size, quant level, or batch size. Version every prompt. A prompt change without a version bump silently invalidates your comparisons.</p>
+
+    <h3>prompt.py</h3>
+    <pre><span class="kw">def</span> <span class="fn">get_prompt</span>(version: str, n_images: int) -> str:
+    templates = {
+        <span class="st">"v1"</span>: <span class="fn">_v1</span>,
+        <span class="st">"v2"</span>: <span class="fn">_v2</span>,
+    }
+    <span class="kw">if</span> version <span class="kw">not in</span> templates:
+        <span class="kw">raise</span> <span class="tp">ValueError</span>(<span class="fn">f</span><span class="st">"Unknown prompt version: {version}"</span>)
+    <span class="kw">return</span> templates[version](n_images)
+
+
+<span class="kw">def</span> <span class="fn">_v1</span>(n: int) -> str:
+    <span class="kw">return</span> <span class="fn">f</span><span class="st">"""You are analyzing {n} image(s) provided above, numbered 1 to {n}.
+For EACH image, output exactly one JSON object on its own line.
+Output ONLY the JSON lines — no preamble, no explanation, no markdown fences.
+
+Required format (one line per image, in order):
+{{"img": 1, "tags": ["tag1", "tag2"], "category": "nature", "description": "one sentence"}}
+
+Rules:
+- img: integer 1 to {n}, must match image order exactly
+- tags: 5 to 15 lowercase descriptive tags (subjects, colors, mood, lighting, objects, setting)
+- category: exactly one of: nature, portrait, architecture, food, travel, event, document, screenshot, abstract, other
+- description: one factual sentence describing the main content of the image
+- Every image must have an entry. Do not skip any image.
+- Do not output anything except the {n} JSON lines."""</span></pre>
+
+    <div class="callout callout-warn">
+      <strong>The Most Common Failure Mode</strong>
+      When batch_size &gt; 1, models frequently produce fewer JSON lines than images sent. They skip the last 1–2 images silently, producing valid JSON for the others. Your parser must count the returned objects and flag any response where the count doesn't match <code>batch_size</code> as a parse failure — even if the JSON itself is well-formed. This is the single most important validation in the entire pipeline.
+    </div>
+
+    <h3>parser.py — Parse + Validate</h3>
+    <pre><span class="kw">import</span> json
+<span class="kw">from</span> dataclasses <span class="kw">import</span> dataclass
+<span class="kw">from</span> typing <span class="kw">import</span> Optional
+
+<span class="tp">@dataclass</span>
+<span class="kw">class</span> <span class="tp">ParsedResult</span>:
+    img_index: int         <span class="cm"># 0-based</span>
+    tags: list[str]
+    category: str
+    description: str
+    parse_success: bool
+    parse_error: Optional[str] = <span class="kw">None</span>
+
+<span class="kw">def</span> <span class="fn">parse_response</span>(raw: str, expected_n: int) -> list[<span class="tp">ParsedResult</span>]:
+    results = []
+    lines = [l.<span class="fn">strip</span>() <span class="kw">for</span> l <span class="kw">in</span> raw.<span class="fn">strip</span>().<span class="fn">splitlines</span>() <span class="kw">if</span> l.<span class="fn">strip</span>().<span class="fn">startswith</span>(<span class="st">"{"</span>)]
+
+    <span class="kw">if</span> len(lines) != expected_n:
+        <span class="cm"># Return failure records for all images in this batch</span>
+        err = <span class="fn">f</span><span class="st">"Expected {expected_n} JSON lines, got {len(lines)}"</span>
+        <span class="kw">return</span> [
+            <span class="fn">ParsedResult</span>(i, [], <span class="st">""</span>, <span class="st">""</span>, <span class="kw">False</span>, err)
+            <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(expected_n)
+        ]
+
+    <span class="kw">for</span> i, line <span class="kw">in</span> <span class="fn">enumerate</span>(lines):
+        <span class="kw">try</span>:
+            obj = json.<span class="fn">loads</span>(line)
+            <span class="cm"># Validate img index matches position</span>
+            <span class="kw">if</span> obj.<span class="fn">get</span>(<span class="st">"img"</span>) != i + <span class="nu">1</span>:
+                <span class="kw">raise</span> <span class="tp">ValueError</span>(<span class="fn">f</span><span class="st">"img index mismatch: expected {i+1}, got {obj.get('img')}"</span>)
+            results.<span class="fn">append</span>(<span class="fn">ParsedResult</span>(
+                img_index=i,
+                tags=obj.<span class="fn">get</span>(<span class="st">"tags"</span>, []),
+                category=obj.<span class="fn">get</span>(<span class="st">"category"</span>, <span class="st">"other"</span>),
+                description=obj.<span class="fn">get</span>(<span class="st">"description"</span>, <span class="st">""</span>),
+                parse_success=<span class="kw">True</span>
+            ))
+        <span class="kw">except</span> (<span class="tp">json.JSONDecodeError</span>, <span class="tp">ValueError</span>) <span class="kw">as</span> e:
+            results.<span class="fn">append</span>(<span class="fn">ParsedResult</span>(i, [], <span class="st">""</span>, <span class="st">""</span>, <span class="kw">False</span>, <span class="fn">str</span>(e)))
+
+    <span class="kw">return</span> results</pre>
+  </div>
+</section>
+
+<!-- DATABASE -->
+<section id="db">
+  <div class="container">
+    <div class="section-eyebrow">07 — Database</div>
+    <h2>SQLite Schema</h2>
+
+    <p>Benchmark-oriented schema. Every variable that affects output is recorded per run. <code>raw_response</code> is always stored — you need it to debug parse failures and to do qualitative diffs between models.</p>
+
+    <pre><span class="cm">-- runs: one row per benchmark run</span>
+<span class="kw">CREATE TABLE</span> <span class="tp">runs</span> (
+    run_id           <span class="tp">INTEGER PRIMARY KEY AUTOINCREMENT</span>,
+    runtime          <span class="tp">TEXT NOT NULL</span>,      <span class="cm">-- ollama / vllm / llamacpp</span>
+    model            <span class="tp">TEXT NOT NULL</span>,      <span class="cm">-- model identifier as passed</span>
+    batch_size       <span class="tp">INTEGER NOT NULL</span>,
+    resize_px        <span class="tp">INTEGER NOT NULL</span>,
+    prompt_version   <span class="tp">TEXT NOT NULL</span>,
+    image_folder     <span class="tp">TEXT NOT NULL</span>,
+    base_url         <span class="tp">TEXT</span>,
+    started_at       <span class="tp">TEXT NOT NULL</span>,      <span class="cm">-- ISO 8601</span>
+    ended_at         <span class="tp">TEXT</span>,
+    total_images     <span class="tp">INTEGER</span>,
+    success_count    <span class="tp">INTEGER DEFAULT 0</span>,
+    fail_count       <span class="tp">INTEGER DEFAULT 0</span>,
+    notes            <span class="tp">TEXT DEFAULT ''</span>
+);
+
+<span class="cm">-- image_results: one row per image per run</span>
+<span class="kw">CREATE TABLE</span> <span class="tp">image_results</span> (
+    result_id        <span class="tp">INTEGER PRIMARY KEY AUTOINCREMENT</span>,
+    run_id           <span class="tp">INTEGER NOT NULL REFERENCES runs(run_id)</span>,
+    file_path        <span class="tp">TEXT NOT NULL</span>,
+    file_hash        <span class="tp">TEXT NOT NULL</span>,      <span class="cm">-- SHA-256, for cross-run comparison</span>
+    batch_index      <span class="tp">INTEGER NOT NULL</span>,   <span class="cm">-- which batch within the run</span>
+    batch_position   <span class="tp">INTEGER NOT NULL</span>,   <span class="cm">-- position within batch (0-indexed)</span>
+    latency_ms       <span class="tp">INTEGER</span>,            <span class="cm">-- total batch latency / batch_size</span>
+    tags             <span class="tp">TEXT</span>,               <span class="cm">-- JSON array, null on failure</span>
+    category         <span class="tp">TEXT</span>,
+    description      <span class="tp">TEXT</span>,
+    raw_response     <span class="tp">TEXT NOT NULL</span>,      <span class="cm">-- full VLM output, always stored</span>
+    parse_success    <span class="tp">INTEGER NOT NULL</span>,   <span class="cm">-- 1 / 0</span>
+    parse_error      <span class="tp">TEXT</span>,               <span class="cm">-- null if success</span>
+    processed_at     <span class="tp">TEXT NOT NULL</span>       <span class="cm">-- ISO 8601</span>
+);
+
+<span class="kw">CREATE INDEX</span> idx_results_run    <span class="kw">ON</span> image_results(run_id);
+<span class="kw">CREATE INDEX</span> idx_results_hash   <span class="kw">ON</span> image_results(file_hash);
+<span class="kw">CREATE INDEX</span> idx_results_parse  <span class="kw">ON</span> image_results(parse_success);
+<span class="kw">PRAGMA</span> journal_mode = <span class="st">WAL</span>;
+<span class="kw">PRAGMA</span> synchronous  = <span class="st">NORMAL</span>;</pre>
+  </div>
+</section>
+
+<!-- MODELS -->
+<section id="models">
+  <div class="container">
+    <div class="section-eyebrow">08 — Model Matrix</div>
+    <h2>What to Test & In What Order</h2>
+
+    <div class="callout callout-info">
+      <strong>Testing Order Principle</strong>
+      Start with Ollama + single image. Confirm the pipeline works end-to-end before adding batching complexity. Confirm batching works before switching runtimes. Switch runtimes only after Ollama baseline is solid. Don't debug three variables simultaneously.
+    </div>
+
+    <div class="matrix" style="margin-top: 20px;">
+      <div class="matrix-row header">
+        <div>Model</div><div>Priority</div><div>Runtimes</div><div>Notes</div>
+      </div>
+      <div class="matrix-row">
+        <div class="m-model">gemma4:12b-q4_K_M</div>
+        <div><span class="conf conf-high">1st</span></div>
+        <div class="m-runtime"><span class="badge b-ollama">ollama</span></div>
+        <div class="p-desc">Baseline. Start here. All subsequent comparisons measured against this run.</div>
+      </div>
+      <div class="matrix-row">
+        <div class="m-model">gemma4:4b (E4B)</div>
+        <div><span class="conf conf-high">2nd</span></div>
+        <div class="m-runtime"><span class="badge b-ollama">ollama</span></div>
+        <div class="p-desc">Speed floor and quality floor. Establishes the tradeoff range.</div>
+      </div>
+      <div class="matrix-row">
+        <div class="m-model">gemma-4-12b-it-UD-Q4_K_XL.gguf</div>
+        <div><span class="conf conf-mod">3rd</span></div>
+        <div class="m-runtime"><span class="badge b-llama">llama.cpp</span></div>
+        <div class="p-desc">Unsloth dynamic quant. Higher precision on attention layers vs standard K-quant. Worth testing if Ollama baseline shows mediocre tag quality.</div>
+      </div>
+      <div class="matrix-row">
+        <div class="m-model">google/gemma-4-12b-it</div>
+        <div><span class="conf conf-mod">4th</span></div>
+        <div class="m-runtime"><span class="badge b-vllm">vllm</span></div>
+        <div class="p-desc">vLLM with compressed-tensors W4A16. Different quant profile from GGUF K-quants — quality won't be identical at "4-bit."</div>
+      </div>
+      <div class="matrix-row">
+        <div class="m-model">gemma4:12b-q8_0</div>
+        <div><span class="conf conf-mod">5th</span></div>
+        <div class="m-runtime"><span class="badge b-ollama">ollama</span></div>
+        <div class="p-desc">Q8 quality ceiling — only if Q4 tag quality is unacceptably low. Will fit 16GB VRAM but batch headroom shrinks. Check VRAM usage before running.</div>
+      </div>
+      <div class="matrix-row">
+        <div class="m-model">gemma4:12b QAT</div>
+        <div><span class="conf conf-low">if available</span></div>
+        <div class="m-runtime"><span class="badge b-ollama">ollama</span><span class="badge b-vllm">vllm</span></div>
+        <div class="p-desc">QAT checkpoint — Google has been inconsistent about releasing these for Gemma variants. Check HuggingFace at time of testing. Do not block on this.</div>
+      </div>
+    </div>
+
+    <h3>Batch Size Test Matrix</h3>
+    <p>Run each model at all three batch sizes before drawing throughput conclusions. The interaction between batch size and model/runtime is non-obvious.</p>
+
+    <div class="matrix">
+      <div class="matrix-row header" style="grid-template-columns: 100px 1fr 1fr 1fr;">
+        <div>Batch</div><div>Expected benefit</div><div>Risk</div><div>Watch for</div>
+      </div>
+      <div class="matrix-row" style="grid-template-columns: 100px 1fr 1fr 1fr;">
+        <div><strong>1</strong></div>
+        <div class="p-desc">Baseline latency, maximum coherence</div>
+        <div class="p-desc">Slow — no batching benefit</div>
+        <div class="p-desc">Parse failure rate should be near zero here</div>
+      </div>
+      <div class="matrix-row" style="grid-template-columns: 100px 1fr 1fr 1fr;">
+        <div><strong>4</strong></div>
+        <div class="p-desc">Moderate throughput gain</div>
+        <div class="p-desc">Some models begin skipping images at batch=4</div>
+        <div class="p-desc">Index mismatch, partial responses</div>
+      </div>
+      <div class="matrix-row" style="grid-template-columns: 100px 1fr 1fr 1fr;">
+        <div><strong>8</strong></div>
+        <div class="p-desc">Maximum throughput (if model cooperates)</div>
+        <div class="p-desc">High coherence failure risk. VRAM pressure on 4060 Ti.</div>
+        <div class="p-desc">Skip rate, truncated JSON, wrong indices</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- QUERIES -->
+<section id="queries">
+  <div class="container">
+    <div class="section-eyebrow">09 — Analysis</div>
+    <h2>Benchmark Queries</h2>
+
+    <p>These live in <code>report.py</code> and run against <code>results.db</code>. Run them after each set of benchmark runs.</p>
+
+    <div class="query-block">
+      <div class="query-label">Throughput + Parse Rate — All Runs</div>
+      <pre><span class="kw">SELECT</span>
+    r.run_id,
+    r.runtime,
+    r.model,
+    r.batch_size,
+    r.resize_px,
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total,
+    <span class="fn">ROUND</span>(<span class="fn">AVG</span>(ir.latency_ms), <span class="nu">1</span>) <span class="kw">AS</span> avg_ms_per_img,
+    <span class="fn">ROUND</span>(<span class="nu">1000.0</span> / <span class="fn">AVG</span>(ir.latency_ms), <span class="nu">2</span>) <span class="kw">AS</span> img_per_sec,
+    <span class="fn">ROUND</span>(<span class="fn">SUM</span>(ir.parse_success) * <span class="nu">100.0</span> / <span class="fn">COUNT</span>(*), <span class="nu">1</span>) <span class="kw">AS</span> parse_rate_pct,
+    r.notes
+<span class="kw">FROM</span> runs r
+<span class="kw">JOIN</span> image_results ir <span class="kw">ON</span> r.run_id = ir.run_id
+<span class="kw">GROUP BY</span> r.run_id
+<span class="kw">ORDER BY</span> img_per_sec <span class="kw">DESC</span>;</pre>
+    </div>
+
+    <div class="query-block">
+      <div class="query-label">Parse Failure Breakdown — What Actually Went Wrong</div>
+      <pre><span class="kw">SELECT</span>
+    r.model,
+    r.batch_size,
+    ir.parse_error,
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> n
+<span class="kw">FROM</span> runs r
+<span class="kw">JOIN</span> image_results ir <span class="kw">ON</span> r.run_id = ir.run_id
+<span class="kw">WHERE</span> ir.parse_success = <span class="nu">0</span>
+<span class="kw">GROUP BY</span> r.model, r.batch_size, ir.parse_error
+<span class="kw">ORDER BY</span> n <span class="kw">DESC</span>;</pre>
+    </div>
+
+    <div class="query-block">
+      <div class="query-label">Tag Vocabulary Size — Proxy for Output Diversity</div>
+      <pre><span class="kw">SELECT</span>
+    r.model,
+    r.run_id,
+    <span class="fn">COUNT</span>(<span class="kw">DISTINCT</span> j.value) <span class="kw">AS</span> unique_tags,
+    <span class="fn">ROUND</span>(<span class="fn">AVG</span>(json_array_length(ir.tags)), <span class="nu">1</span>) <span class="kw">AS</span> avg_tags_per_image
+<span class="kw">FROM</span> runs r
+<span class="kw">JOIN</span> image_results ir <span class="kw">ON</span> r.run_id = ir.run_id
+<span class="kw">JOIN</span> json_each(ir.tags) j
+<span class="kw">WHERE</span> ir.parse_success = <span class="nu">1</span>
+<span class="kw">GROUP BY</span> r.run_id
+<span class="kw">ORDER BY</span> unique_tags <span class="kw">DESC</span>;</pre>
+    </div>
+
+    <div class="query-block">
+      <div class="query-label">Same Image, Different Models — Direct Quality Diff</div>
+      <pre><span class="cm">-- Most valuable query: eyeball actual tag differences on the same image</span>
+<span class="kw">SELECT</span>
+    ir1.file_path,
+    r1.model        <span class="kw">AS</span> model_a,
+    ir1.tags        <span class="kw">AS</span> tags_a,
+    ir1.description <span class="kw">AS</span> desc_a,
+    r2.model        <span class="kw">AS</span> model_b,
+    ir2.tags        <span class="kw">AS</span> tags_b,
+    ir2.description <span class="kw">AS</span> desc_b
+<span class="kw">FROM</span> image_results ir1
+<span class="kw">JOIN</span> image_results ir2
+    <span class="kw">ON</span>  ir1.file_hash = ir2.file_hash
+    <span class="kw">AND</span> ir1.run_id  != ir2.run_id
+<span class="kw">JOIN</span> runs r1 <span class="kw">ON</span> ir1.run_id = r1.run_id
+<span class="kw">JOIN</span> runs r2 <span class="kw">ON</span> ir2.run_id = r2.run_id
+<span class="kw">WHERE</span> ir1.parse_success = <span class="nu">1</span>
+  <span class="kw">AND</span> ir2.parse_success = <span class="nu">1</span>
+  <span class="kw">AND</span> r1.run_id < r2.run_id  <span class="cm">-- avoid duplicate pairs</span>
+<span class="kw">LIMIT</span> <span class="nu">30</span>;</pre>
+    </div>
+
+    <div class="query-block">
+      <div class="query-label">Batch Coherence — Skip Rate by Batch Size</div>
+      <pre><span class="cm">-- Isolate the "model skipped images in batch" failure pattern specifically</span>
+<span class="kw">SELECT</span>
+    r.model,
+    r.batch_size,
+    <span class="fn">SUM</span>(<span class="kw">CASE WHEN</span> ir.parse_error <span class="kw">LIKE</span> <span class="st">'Expected%got%'</span> <span class="kw">THEN</span> <span class="nu">1</span> <span class="kw">ELSE</span> <span class="nu">0</span> <span class="kw">END</span>) <span class="kw">AS</span> skip_failures,
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total_images,
+    <span class="fn">ROUND</span>(
+        <span class="fn">SUM</span>(<span class="kw">CASE WHEN</span> ir.parse_error <span class="kw">LIKE</span> <span class="st">'Expected%got%'</span> <span class="kw">THEN</span> <span class="nu">1</span> <span class="kw">ELSE</span> <span class="nu">0</span> <span class="kw">END</span>)
+        * <span class="nu">100.0</span> / <span class="fn">COUNT</span>(*), <span class="nu">1</span>
+    ) <span class="kw">AS</span> skip_rate_pct
+<span class="kw">FROM</span> runs r
+<span class="kw">JOIN</span> image_results ir <span class="kw">ON</span> r.run_id = ir.run_id
+<span class="kw">GROUP BY</span> r.model, r.batch_size
+<span class="kw">ORDER BY</span> r.model, r.batch_size;</pre>
+    </div>
+
+    <div class="callout callout-good">
+      <strong>Decision Criteria from Benchmark Results</strong>
+      A model+runtime combination is worth building the product pipeline around if: parse_rate_pct ≥ 85%, skip_rate_pct at batch=4 &lt; 10%, unique_tags suggests genuine vocabulary diversity (not the same 20 tags on everything), and the direct quality diff shows meaningful semantic tags rather than generic ones. If no combination clears these informal bars, the feasibility conclusion is "not yet" — the prompt needs iteration before anything else.
+    </div>
+  </div>
+</section>
+
+<footer>
+  PixelSort Benchmark Pipeline · Technical Spec v2.0 · Feasibility Phase · RTX 4060 Ti 16GB
+</footer>
+
+</body>
+</html>

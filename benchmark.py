@@ -1,0 +1,199 @@
+import argparse
+import os
+import sys
+import time
+import yaml
+
+from pipeline.scanner  import scan
+from pipeline.encoder  import encode_image
+from pipeline.prompt   import get_prompt
+from pipeline.parser   import parse_response
+from pipeline.db       import init_db, write_run, write_results, finish_run
+from pipeline.clients  import get_client
+
+VALID_RUNTIMES  = ("ollama", "vllm", "llamacpp")
+VALID_RESIZE_PX = (256, 512, 768, 1024)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="PixelSort Benchmark")
+    p.add_argument("--images",      required=True,              help="Image directory")
+    p.add_argument("--runtime",     default="ollama",           choices=VALID_RUNTIMES)
+    p.add_argument("--model",       default="gemma4:12b",       help="Model identifier")
+    p.add_argument("--batch-size",  type=int,   default=4,      dest="batch_size")
+    p.add_argument("--resize-px",   type=int,   default=512,    dest="resize_px")
+    p.add_argument("--prompt-ver",  default="v1",               dest="prompt_ver")
+    p.add_argument("--max-images",  type=int,   default=None,   dest="max_images")
+    p.add_argument("--base-url",    default=None,               dest="base_url")
+    p.add_argument("--db",          default="results.db")
+    p.add_argument("--notes",       default="")
+    p.add_argument("--config",      default=None,               help="YAML config file")
+    p.add_argument("--profile",     default=None,               help="Profile name in YAML config")
+    return p
+
+
+def load_config(config_path: str, profile: str) -> dict:
+    with open(config_path) as f:
+        data = yaml.safe_load(f)
+    if profile not in data:
+        raise ValueError(f"Profile {profile!r} not found in {config_path}. Available: {list(data)}")
+    return data[profile]
+
+
+def resolve_params(argv=None) -> dict:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    params = vars(args)
+
+    if params["config"]:
+        if not params["profile"]:
+            parser.error("--profile required when --config is used")
+        yaml_params = load_config(params["config"], params["profile"])
+        for k, v in yaml_params.items():
+            cli_key = k.replace("-", "_")
+            if cli_key in params and params[cli_key] == parser.get_default(cli_key):
+                params[cli_key] = v
+
+    if params["batch_size"] < 1:
+        parser.error("--batch-size must be >= 1")
+    if params["resize_px"] not in VALID_RESIZE_PX:
+        parser.error(f"--resize-px must be one of {VALID_RESIZE_PX}")
+
+    return params
+
+
+def main():
+    params = resolve_params()
+
+    if not os.path.isdir(params["images"]):
+        print(f"ERROR: --images path does not exist or is not a directory: {params['images']}")
+        sys.exit(1)
+
+    client = get_client(params["runtime"], params["model"], params["base_url"])
+    print(f"Pinging {params['runtime']} at {params.get('base_url') or 'default URL'}...")
+    try:
+        client.ping()
+    except Exception as e:
+        print(f"ERROR: Cannot reach {params['runtime']} server: {e}")
+        sys.exit(1)
+    print("Runtime OK.")
+
+    print(f"Scanning {params['images']}...")
+    images = scan(params["images"], params["max_images"])
+    if not images:
+        print("ERROR: No images found.")
+        sys.exit(1)
+    print(f"Found {len(images)} images.")
+
+    conn = init_db(params["db"])
+    run_id = write_run(conn, params)
+    print(f"Run ID: {run_id}")
+
+    batch_size    = params["batch_size"]
+    resize_px     = params["resize_px"]
+    prompt_ver    = params["prompt_ver"]
+    total         = len(images)
+    success_count = 0
+    fail_count    = 0
+    all_latencies = []
+
+    batches = [images[i:i + batch_size] for i in range(0, total, batch_size)]
+
+    print(f"\nStarting benchmark: {len(batches)} batches × {batch_size} images")
+    print(f"Model: {params['model']}  Runtime: {params['runtime']}  Prompt: {prompt_ver}\n")
+
+    for batch_idx, batch in enumerate(batches):
+        paths  = [p for p, _ in batch]
+        hashes = [h for _, h in batch]
+
+        try:
+            b64_images = [encode_image(p, resize_px) for p in paths]
+        except Exception as e:
+            print(f"  [batch {batch_idx}] Encode error: {e} — skipping")
+            fail_count += len(batch)
+            continue
+
+        prompt = get_prompt(prompt_ver, len(b64_images))
+
+        t0 = time.perf_counter()
+        try:
+            response   = client.tag_batch(b64_images, prompt)
+            raw_text   = client.extract_text(response)
+            elapsed_ms = int((time.perf_counter() - t0) * 1000)
+        except Exception as e:
+            elapsed_ms = int((time.perf_counter() - t0) * 1000)
+            raw_text   = ""
+            print(f"  [batch {batch_idx}] Inference error: {e}")
+            rows = [{
+                "run_id": run_id, "file_path": paths[i], "file_hash": hashes[i],
+                "batch_index": batch_idx, "batch_position": i,
+                "batch_latency_ms": elapsed_ms,
+                "latency_ms": elapsed_ms // len(batch),
+                "tags": None, "category": None, "description": None,
+                "raw_response": str(e), "parse_success": 0,
+                "parse_error": f"inference_error: {e}",
+            } for i in range(len(batch))]
+            write_results(conn, rows)
+            fail_count += len(batch)
+            continue
+
+        parsed     = parse_response(raw_text, len(b64_images))
+        per_img_ms = elapsed_ms // len(batch)
+        all_latencies.append(per_img_ms)
+
+        rows = []
+        for i, result in enumerate(parsed):
+            if result.parse_success:
+                success_count += 1
+            else:
+                fail_count += 1
+            rows.append({
+                "run_id": run_id, "file_path": paths[i], "file_hash": hashes[i],
+                "batch_index": batch_idx, "batch_position": i,
+                "batch_latency_ms": elapsed_ms,
+                "latency_ms": per_img_ms,
+                "tags": result.tags if result.parse_success else None,
+                "category": result.category if result.parse_success else None,
+                "description": result.description if result.parse_success else None,
+                "raw_response": raw_text,
+                "parse_success": 1 if result.parse_success else 0,
+                "parse_error": result.parse_error,
+            })
+
+        write_results(conn, rows)
+
+        if (batch_idx + 1) % 10 == 0 or (batch_idx + 1) == len(batches):
+            processed   = (batch_idx + 1) * batch_size
+            parse_rate  = success_count / max(success_count + fail_count, 1) * 100
+            avg_ms      = sum(all_latencies) / len(all_latencies) if all_latencies else 0
+            img_per_sec = 1000 / avg_ms if avg_ms else 0
+            print(
+                f"  [{batch_idx + 1}/{len(batches)}] "
+                f"processed={min(processed, total)}  "
+                f"parse_rate={parse_rate:.1f}%  "
+                f"avg={avg_ms:.0f}ms/img  "
+                f"throughput={img_per_sec:.2f} img/s"
+            )
+
+    finish_run(conn, run_id, total, success_count, fail_count)
+    conn.close()
+
+    avg_ms      = sum(all_latencies) / len(all_latencies) if all_latencies else 0
+    img_per_sec = 1000 / avg_ms if avg_ms else 0
+    parse_rate  = success_count / total * 100 if total else 0
+
+    print(f"""
+── Run Complete ─────────────────────────────────────
+  run_id        : {run_id}
+  total images  : {total}
+  parse success : {success_count} ({parse_rate:.1f}%)
+  parse failed  : {fail_count}
+  avg latency   : {avg_ms:.0f} ms/img
+  throughput    : {img_per_sec:.2f} img/s
+  db            : {params['db']}
+─────────────────────────────────────────────────────
+""")
+
+
+if __name__ == "__main__":
+    main()

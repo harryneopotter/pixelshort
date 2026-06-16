@@ -1,0 +1,24 @@
+baseline_12b:
+  runtime: ollama
+  model: gemma4:12b-q4_K_M
+  batch_size: 4
+  resize_px: 512
+  prompt_ver: v1
+  notes: "baseline 12B Q4, batch=4, 512px"
+
+e4b_speed:
+  runtime: ollama
+  model: gemma4:4b
+  batch_size: 8
+  resize_px: 512
+  prompt_ver: v1
+  notes: "E4B speed run, batch=8"
+
+llamacpp_12b:
+  runtime: llamacpp
+  model: gemma-4-12b-it-UD-Q4_K_XL
+  base_url: http://localhost:8080
+  batch_size: 4
+  resize_px: 512
+  prompt_ver: v1
+  notes: "llama.cpp Unsloth UD-Q4_K_XL"

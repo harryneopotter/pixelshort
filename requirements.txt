@@ -1,0 +1,5 @@
+httpx
+openai
+Pillow
+pyyaml
+rich
