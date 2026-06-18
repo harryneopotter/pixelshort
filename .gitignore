@@ -1,0 +1,31 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments / env files
+.venv/
+venv/
+env/
+.ENV/
+.env
+.envrc
+
+# Benchmark run artifacts (do NOT add results.db — it is intentionally tracked)
+benchmark_run_*.log
+results_*.db
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Distribution / packaging
+*.egg-info/
+build/
+dist/
+*.egg
