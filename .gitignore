@@ -16,6 +16,9 @@ env/
 benchmark_run_*.log
 results_*.db
 
+# Claude Code local session settings (machine-specific, not for replication)
+.claude/settings.local.json
+
 # Editor / OS
 .vscode/
 .idea/
