@@ -1,24 +1,57 @@
-baseline_12b:
+# PHASE 1: QAT QUANTIZATION — Same model, different runtimes
+# Isolates runtime differences on QAT
+
+ollama_qat_baseline:
   runtime: ollama
-  model: gemma4:12b-q4_K_M
+  model: gemma4:12b-it-qat
   batch_size: 4
   resize_px: 512
   prompt_ver: v1
-  notes: "baseline 12B Q4, batch=4, 512px"
+  notes: "Ollama QAT Q4 baseline"
 
-e4b_speed:
-  runtime: ollama
-  model: gemma4:4b
-  batch_size: 8
+vllm_qat_gguf:
+  runtime: vllm
+  model: igorls/gemma-4-12B-it-qat-q4_0-unquantized-heretic-GGUF
+  base_url: http://localhost:8000
+  batch_size: 4
   resize_px: 512
   prompt_ver: v1
-  notes: "E4B speed run, batch=8"
+  notes: "vLLM QAT Q4_0 GGUF"
 
-llamacpp_12b:
+llamacpp_qat_gguf:
   runtime: llamacpp
-  model: gemma-4-12b-it-UD-Q4_K_XL
+  model: igorls/gemma-4-12B-it-qat-q4_0-unquantized-heretic-GGUF
   base_url: http://localhost:8080
   batch_size: 4
   resize_px: 512
   prompt_ver: v1
-  notes: "llama.cpp Unsloth UD-Q4_K_XL"
+  notes: "llama.cpp QAT Q4_0 GGUF"
+
+# PHASE 2: MTP vs QAT — Same runtime, different quantizations
+# Shows MTP advantage in vLLM
+
+vllm_mtp_nvfp4:
+  runtime: vllm
+  model: sakamakismile/gemma-4-12B-coder-fable5-composer2.5-MTP-NVFP4
+  base_url: http://localhost:8000
+  batch_size: 4
+  resize_px: 512
+  prompt_ver: v1
+  notes: "vLLM MTP NVFP4 (vs QAT to show MTP advantage)"
+
+# Batch coherence tests
+ollama_qat_batch1:
+  runtime: ollama
+  model: gemma4:12b-it-qat
+  batch_size: 1
+  resize_px: 512
+  prompt_ver: v1
+  notes: "Ollama QAT batch=1"
+
+ollama_qat_batch8:
+  runtime: ollama
+  model: gemma4:12b-it-qat
+  batch_size: 8
+  resize_px: 512
+  prompt_ver: v1
+  notes: "Ollama QAT batch=8 (coherence test)"
