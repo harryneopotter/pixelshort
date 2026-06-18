@@ -16,8 +16,11 @@ env/
 benchmark_run_*.log
 results_*.db
 
-# Claude Code local session settings (machine-specific, not for replication)
-.claude/settings.local.json
+# Claude Code local session state (machine-specific, not for replication)
+.claude/
+
+# Personal code-review backlog (stays local; not part of the public harness)
+CODE_REVIEW_NOTES.md
 
 # Editor / OS
 .vscode/
