@@ -16,17 +16,21 @@ def get_prompt(version: str, n_images: int) -> str:
 
 @register("v1")
 def _v1(n: int) -> str:
-    return f"""You are analyzing {n} image(s) provided above, numbered 1 to {n}.
-For EACH image, output exactly one JSON object on its own line.
-Output ONLY the JSON lines — no preamble, no explanation, no markdown fences.
+    image_instructions = "\n".join([
+        f"IMAGE {i+1}: Output one JSON line for image {i+1}"
+        for i in range(n)
+    ])
+    return f"""You are analyzing {n} images provided above, in order.
 
-Required format (one line per image, in order):
-{{"img": 1, "tags": ["tag1", "tag2"], "category": "nature", "description": "one sentence"}}
+{image_instructions}
+
+For each image, output exactly one JSON line in this format:
+{{"img": 1, "tags": ["tag1", "tag2", ...], "category": "nature", "description": "sentence"}}
 
 Rules:
-- img: integer 1 to {n}, must match image order exactly
-- tags: 5 to 15 lowercase descriptive tags (subjects, colors, mood, lighting, objects, setting)
-- category: exactly one of: nature, portrait, architecture, food, travel, event, document, screenshot, abstract, other
-- description: one factual sentence describing the main content of the image
-- Every image must have an entry. Do not skip any image.
-- Do not output anything except the {n} JSON lines."""
+- img: integer matching image number (1 to {n})
+- tags: 5-15 descriptive lowercase tags (subjects, colors, lighting, mood, objects, setting)
+- category: one of: nature, portrait, architecture, food, travel, event, document, screenshot, abstract, other
+- description: one factual sentence about the image content
+- CRITICAL: Every image MUST have exactly one JSON line. img values 1 to {n}.
+- Output ONLY the {n} JSON lines. No preamble, explanation, or markdown."""

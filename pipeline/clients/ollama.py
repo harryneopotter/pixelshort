@@ -21,9 +21,12 @@ class OllamaClient:
             "stream": False,
             "options": {
                 "temperature": 0.1,
+                "num_ctx": 4096,
             },
         }
         # No token limit — let model generate naturally. 600s timeout allows real inference.
+        # Note: Ollama models with "thinking" capability will generate thinking tokens
+        # which can significantly slow down inference. Use "thinking_budget": 0 if needed.
         r = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=600)
         r.raise_for_status()
         return r.json()
